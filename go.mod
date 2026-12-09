@@ -8,7 +8,7 @@ require (
 	github.com/mattn/go-runewidth v0.0.32
 	github.com/parquet-go/bitpack v1.1.1
 	github.com/tdewolff/minify/v2 v2.25.0
-	golang.org/x/image v0.48.0
+	golang.org/x/image v0.49.0
 )
 
 require (
