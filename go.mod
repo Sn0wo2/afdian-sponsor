@@ -4,6 +4,7 @@ go 1.27
 
 require (
 	github.com/Sn0wo2/go-afdian-api/v2 v2.0.1
+	github.com/Sn0wo2/go-afdian-api/v3 v3.0.0
 	github.com/gabriel-vasile/mimetype v1.4.16
 	github.com/mattn/go-runewidth v0.0.33
 	github.com/parquet-go/bitpack v1.1.1
