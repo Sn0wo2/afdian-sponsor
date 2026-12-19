@@ -79,7 +79,7 @@ jobs:
           repo-token: ${{ github.token }}
           allowed-conclusions: success
 
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10.0.0
         if: github.event_name == 'workflow_dispatch' && steps.release.outputs.skip != 'true'
         with:
           version: latest
