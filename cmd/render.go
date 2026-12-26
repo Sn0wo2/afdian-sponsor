@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"text/template"
 
 	"github.com/Sn0wo2/afdian-sponsor/internal/font"
@@ -45,35 +46,22 @@ var SponsorsSVGTemplate = template.Must(template.New("svg").Funcs(template.FuncM
 }).Parse(SVGTemplateSource))
 
 type SVGDocument struct {
-	Width         int
-	Height        int
-	FontSize      int
-	FontBase64    string
-	FontMIME      string
-	FontFallback  string
-	AvatarRadius  int
-	Sponsors      []SVGSponsor
-	ShowSeparator bool
-	LineX1        int
-	LineX2        int
-	LineY         int
+	Width, Height, FontSize            int
+	FontBase64, FontMIME, FontFallback string
+	AvatarSize                         int
+	AvatarRadius, CornerRadius         float64
+	AvatarPath                         string
+	Sponsors                           []SVGSponsor
+	ShowSeparator                      bool
+	LineX1, LineX2, LineY              int
 }
 
 type SVGSponsor struct {
-	Name           string
-	OriginalName   string
-	CenterX        int
-	CenterY        int
-	TextY          int
-	Radius         int
-	AvatarSize     int
-	ImageMIME      string
-	ImageBase64    string
-	AnimationDelay float32
-	Opacity        float32
-	Active         bool
-	TranslateX     int
-	TranslateY     int
+	Name, OriginalName                              string
+	CenterX, CenterY, TranslateX, TranslateY, TextY int
+	ImageMIME, ImageBase64                          string
+	AnimationDelay, Opacity                         float32
+	Active                                          bool
 }
 
 func fetchAvatar(sponsor Sponsor) []byte {
@@ -186,24 +174,8 @@ func processAvatar(avatar []byte, avatarSize int) []byte {
 		avatar = pngOutput.Bytes()
 	}
 
-	opaque := true
-	if source, ok := decoded.(interface{ Opaque() bool }); ok {
-		opaque = source.Opaque()
-	} else {
-		bounds := decoded.Bounds()
-		for y := bounds.Min.Y; y < bounds.Max.Y && opaque; y++ {
-			for x := bounds.Min.X; x < bounds.Max.X; x++ {
-				_, _, _, alpha := decoded.At(x, y).RGBA()
-				if alpha != 0xffff {
-					opaque = false
-
-					break
-				}
-			}
-		}
-	}
-
-	if mimeType != "image/png" || opaque {
+	source, ok := decoded.(interface{ Opaque() bool })
+	if mimeType != "image/png" || ok && source.Opaque() {
 		var jpegOutput bytes.Buffer
 		if err := jpeg.Encode(&jpegOutput, decoded, &jpeg.Options{Quality: 85}); err == nil && jpegOutput.Len() <= len(avatar)*(100-10)/100 {
 			avatar = jpegOutput.Bytes()
@@ -260,20 +232,77 @@ func Render(config Config, groups SponsorGroups) (string, error) {
 	expiredHeight := expiredRows * rowHeight
 	height := paddingY + activeHeight + separatorHeight + expiredHeight
 	width := config.AvatarsPerRow*(config.AvatarSize+config.Margin) - config.Margin + paddingX*2
-	centerX := width / 2
-	centerY := height / 2
 
 	document := SVGDocument{
 		Width:         width,
 		Height:        height,
 		FontSize:      fontSize,
 		FontFallback:  "Noto Sans SC",
-		AvatarRadius:  config.AvatarSize / 2,
+		AvatarSize:    config.AvatarSize,
+		AvatarRadius:  float64(config.AvatarSize) / 2,
+		CornerRadius:  float64(config.AvatarSize) * float64(config.AvatarRadius) / 100,
 		Sponsors:      make([]SVGSponsor, 0, len(groups.active)+len(groups.expired)),
 		ShowSeparator: separatorHeight > 0,
 		LineX1:        paddingX,
 		LineX2:        width - paddingX,
 		LineY:         paddingY + activeHeight + separatorHeight/2,
+	}
+
+	if document.CornerRadius > 0 && config.AvatarCurve != "circle" && config.AvatarCurve != "" {
+		r := document.CornerRadius
+		half := document.AvatarRadius
+
+		var path strings.Builder
+		fmt.Fprintf(&path, "M%g %g", half-r, -half)
+
+		steps := 12
+		if config.AvatarCurve == "g2" {
+			steps = 1
+		}
+
+		profile := func(t float64) (float64, float64) {
+			t3 := t * t * t
+
+			switch config.AvatarCurve {
+			case "g3":
+				return t3 * t * (3 - 2*t), t3 * (12 - 10*t) / (3 * float64(steps))
+			case "g4":
+				return t3 * t * t * (4 - 3*t), t3 * t * (20 - 18*t) / (3 * float64(steps))
+			default:
+				return t3, t * t
+			}
+		}
+
+		for corner := range 4 {
+			point := func(x, y float64) (float64, float64) {
+				x, y = half-r*x, -half+r*y
+				for range corner {
+					x, y = -y, x
+				}
+
+				return x, y
+			}
+
+			u, du := profile(1)
+
+			v, dv := profile(0)
+			for i := 1; i <= steps; i++ {
+				x1, y1 := point(u-du, v+dv)
+				u, du = profile(float64(steps-i) / float64(steps))
+				v, dv = profile(float64(i) / float64(steps))
+				x2, y2 := point(u+du, v-dv)
+				x, y := point(u, v)
+				fmt.Fprintf(&path, " C%.6f %.6f %.6f %.6f %.6f %.6f", x1, y1, x2, y2, x, y)
+			}
+
+			if corner < 3 {
+				startX, startY := point(1, 0)
+				fmt.Fprintf(&path, " L%g %g", -startY, startX)
+			}
+		}
+
+		path.WriteByte('Z')
+		document.AvatarPath = path.String()
 	}
 
 	appendSponsors := func(sponsors []Sponsor, active bool, yOffset int) {
@@ -304,14 +333,12 @@ func Render(config Config, groups SponsorGroups) (string, error) {
 				OriginalName:   sponsor.Name,
 				CenterX:        x,
 				CenterY:        y,
+				TranslateX:     width/2 - x,
+				TranslateY:     height/2 - y,
 				TextY:          textY,
-				Radius:         radius,
-				AvatarSize:     config.AvatarSize,
 				AnimationDelay: float32(len(document.Sponsors)) * config.AnimationDelay,
 				Opacity:        opacity,
 				Active:         active,
-				TranslateX:     centerX - x,
-				TranslateY:     centerY - y,
 			}
 			if len(avatar) > 0 {
 				renderSponsor.ImageMIME = http.DetectContentType(avatar)

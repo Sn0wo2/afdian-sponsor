@@ -9,40 +9,43 @@
         }
         {{end}}
         .active-text, .expired-text { font-family: 'Afdian Sponsor', '{{xml .FontFallback}}', sans-serif; }
-        .active-text { fill: #000000; font-weight: bold; }
-        .expired-text { fill: #666666; }
-        .separator { stroke: #eeeeee; }
+        .active-text { fill: #141413; font-weight: bold; }
+        .expired-text { fill: #56564f; }
+        .separator { stroke: #e8e6dc; }
         @media (prefers-color-scheme: dark) {
-        .active-text, .expired-text { fill: #fff; }
-        .separator { stroke: #333; }
+        .active-text { fill: #faf9f5; }
+        .expired-text { fill: #d6d5cd; }
+        .separator { stroke: #41413d; }
         }
-        @keyframes pop-out {
-        from {
-        opacity: 0;
-        transform: translate(var(--tx, 0), var(--ty, 0)) scale(0.5);
+        @media (prefers-reduced-motion: no-preference) {
+        @keyframes fade-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
         }
-        to {
-        opacity: 1;
-        transform: translate(0, 0) scale(1);
-        }
+        @keyframes spring-in {
+            from { transform: translate(var(--tx), var(--ty)) scale(0.5); }
+            to { transform: translate(0, 0) scale(1); }
         }
         .sponsor-group {
-        animation: pop-out 0.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
-        opacity: 0;
+            animation: spring-in 760ms cubic-bezier(0.25, 1, 0.5, 1) backwards, fade-in 180ms ease-out backwards;
+            animation-timing-function: linear(0, 0.0428, 0.143, 0.2689, 0.3999, 0.5235, 0.6332, 0.7261, 0.8019, 0.8617, 0.9075, 0.9416, 0.966, 0.983, 0.9942, 1.0013, 1.0053, 1.0072, 1.0077, 1.0075, 1.0067, 1.0057, 1.0047, 1.0038, 1.0029, 1), ease-out;
+        }
         }
     </style>
     <defs>
         <clipPath id="avatar-clip">
-            <circle cx="0" cy="0" r="{{.AvatarRadius}}"/>
+            {{if .AvatarPath}}<path d="{{.AvatarPath}}"/>{{else}}
+            <rect x="-{{.AvatarRadius}}" y="-{{.AvatarRadius}}" width="{{$.AvatarSize}}" height="{{$.AvatarSize}}" rx="{{.CornerRadius}}"/>
+            {{end}}
         </clipPath>
     </defs>
     {{range .Sponsors}}
     <g transform="translate({{.CenterX}} {{.CenterY}})" opacity="{{.Opacity}}">
         <g class="sponsor-group"
-           style="animation-delay: {{.AnimationDelay}}s; --tx: {{.TranslateX}}px; --ty: {{.TranslateY}}px;">
+           style="--tx: {{.TranslateX}}px; --ty: {{.TranslateY}}px; animation-delay: {{.AnimationDelay}}s;">
             <title>{{xml .OriginalName}}</title>
-            {{if .ImageBase64}}<image x="-{{.Radius}}" y="-{{.Radius}}" width="{{.AvatarSize}}"
-                                      height="{{.AvatarSize}}" preserveAspectRatio="xMidYMid slice"
+            {{if .ImageBase64}}<image x="-{{$.AvatarRadius}}" y="-{{$.AvatarRadius}}" width="{{$.AvatarSize}}"
+                                      height="{{$.AvatarSize}}" preserveAspectRatio="xMidYMid slice"
                                       clip-path="url(#avatar-clip)"
                                       href="data:{{.ImageMIME}};base64,{{.ImageBase64}}"/>{{end}}
             <text y="{{.TextY}}" text-anchor="middle" font-size="{{$.FontSize}}"
