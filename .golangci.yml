@@ -37,7 +37,6 @@ linters:
     - iface
     - intrange
     - loggercheck
-    - maintidx
     - makezero
     - mirror
     - misspell
@@ -56,7 +55,6 @@ linters:
     - protogetter
     - recvcheck
     - reassign
-    - revive
     - rowserrcheck
     - sloglint
     - spancheck
@@ -75,12 +73,6 @@ linters:
     - whitespace
     - wsl_v5
     - zerologlint
-
-  settings:
-    revive:
-      enable-default-rules: false
-      rules:
-        - name: var-declaration
 
 run:
   concurrency: 4

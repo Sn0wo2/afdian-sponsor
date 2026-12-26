@@ -71,7 +71,7 @@ jobs:
 ## Fonts
 
 The binary never fetches fonts at runtime. The default font (`Noto Sans SC:wght@100..900`) is fetched at build time
-(`make font` / `go generate ./internal/font`, implemented by `scripts/font`) and embedded.
+(`just font` / `go generate ./internal/font`, implemented by `scripts/font`) and embedded.
 `scripts/font/charset.txt` defines the character subset (the 500 most common simplified Chinese characters plus ASCII,
 digits and punctuation, from [linkary/top-used-chars](https://github.com/linkary/top-used-chars), MIT), constrained by
 Google Fonts' ~700 character subset limit.
