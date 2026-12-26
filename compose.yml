@@ -1,0 +1,12 @@
+name: afdian-sponsor
+
+services:
+  app:
+    image: ghcr.io/sn0wo2/afdian-sponsor:${TAG:-latest}
+    environment:
+      - AFDIAN_USER_ID
+      - AFDIAN_API_TOKEN
+      - AFDIAN_AVATAR_RADIUS
+      - AFDIAN_AVATAR_CURVE
+    volumes:
+      - ./output:/output

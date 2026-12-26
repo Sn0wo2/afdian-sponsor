@@ -2,7 +2,8 @@ version: 2
 project_name: afdian-sponsor
 
 builds:
-  - id: afdian-sponsor
+  - &app
+    id: afdian-sponsor
     main: ./cmd
     binary: afdian-sponsor
     env:
@@ -10,7 +11,6 @@ builds:
     goos:
       - linux
       - darwin
-      - windows
     goarch:
       - amd64
       - arm64
@@ -26,8 +26,20 @@ builds:
       - -X github.com/Sn0wo2/afdian-sponsor/version.commit={{.Commit}}
       - -X github.com/Sn0wo2/afdian-sponsor/version.date={{.Date}}
 
+  - <<: *app
+    id: windows
+    goos: [windows]
+
+archives:
+  - id: tar
+    formats: [tar.gz]
+  - id: winzip
+    ids: [windows]
+    formats: [zip]
+
 dockers_v2:
-  - images:
+  - dockerfile: Containerfile
+    images:
       - ghcr.io/sn0wo2/{{ .ProjectName }}
     tags:
       - "v{{ .Version }}"
@@ -44,6 +56,57 @@ dockers_v2:
       org.opencontainers.image.version: "{{ .Version }}"
       org.opencontainers.image.revision: "{{ .Commit }}"
       org.opencontainers.image.created: "{{ .Date }}"
+
+scoops:
+  - ids: [winzip]
+    description: Generate SVG sponsor lists for Afdian
+    homepage: https://github.com/Sn0wo2/afdian-sponsor
+    license: Apache-2.0
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    skip_upload: '{{ if index .Env "SCOOP_TOKEN" }}auto{{ else }}true{{ end }}'
+    repository:
+      owner: Sn0wo2
+      name: situla
+      token: '{{ .Env.SCOOP_TOKEN }}'
+    directory: bucket
+
+winget:
+  - ids: [winzip]
+    publisher: Sn0wo2
+    short_description: Generate SVG sponsor lists for Afdian
+    homepage: https://github.com/Sn0wo2/afdian-sponsor
+    publisher_url: https://github.com/Sn0wo2
+    publisher_support_url: https://github.com/Sn0wo2/afdian-sponsor/issues
+    license: Apache-2.0
+    license_url: https://github.com/Sn0wo2/afdian-sponsor/blob/main/LICENSE
+    skip_upload: '{{ if index .Env "WINGET_TOKEN" }}auto{{ else }}true{{ end }}'
+    repository:
+      owner: Sn0wo2
+      name: winget-pkgs
+      token: '{{ .Env.WINGET_TOKEN }}'
+      pull_request:
+        enabled: true
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master
+
+chocolateys:
+  - ids: [winzip]
+    project_url: https://github.com/Sn0wo2/afdian-sponsor
+    project_source_url: https://github.com/Sn0wo2/afdian-sponsor
+    package_source_url: https://github.com/Sn0wo2/afdian-sponsor/blob/main/.goreleaser.yml
+    bug_tracker_url: https://github.com/Sn0wo2/afdian-sponsor/issues
+    license_url: https://github.com/Sn0wo2/afdian-sponsor/blob/main/LICENSE
+    owners: Sn0wo2
+    authors: Sn0wo2
+    summary: Generate SVG sponsor lists for Afdian
+    description: Generate SVG sponsor lists for Afdian.
+    tags: go cli
+    release_notes: https://github.com/Sn0wo2/afdian-sponsor/releases/tag/{{ .Tag }}
+    api_key: '{{ if not .Prerelease }}{{ index .Env "CHOCOLATEY_API_KEY" }}{{ end }}'
 
 snapshot:
   version_template: "{{ .Version }}-next"
@@ -78,6 +141,8 @@ changelog:
       order: 999
 
 release:
+  extra_files:
+    - glob: dist/*.nupkg
   prerelease: auto
   replace_existing_artifacts: true
   header: |
