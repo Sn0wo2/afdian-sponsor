@@ -29,71 +29,48 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - uses: golangci/golangci-lint-action@v9
+      - name: Apply Go fixes
+        continue-on-error: true
+        run: go mod tidy
+
+      - uses: golangci/golangci-lint-action@v10.0.0
         id: lint
         continue-on-error: true
         with:
           version: latest
           args: --fix
+
       - name: Save lint fixes
+        uses: Sn0wo2/actions/lint-fixes@v1
         id: patch
         if: ${{ !cancelled() }}
-        run: |
-          if ! git diff --quiet -- '*.go'; then
-            git diff --binary -- '*.go' > "$RUNNER_TEMP/lint-fixes.patch"
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            git restore --worktree -- '*.go'
-          fi
-
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && steps.patch.outputs.changed == 'true' }}
         with:
-          name: lint-fixes
-          path: ${{ runner.temp }}/lint-fixes.patch
-          retention-days: 7
-          if-no-files-found: error
+          paths: "*.go go.mod go.sum"
+          outcome: ${{ steps.lint.outcome }}
 
-      - name: Check lint result
-        if: ${{ !cancelled() && (steps.lint.outcome != 'success' || steps.patch.outputs.changed == 'true') }}
-        run: |
-          echo "::error::Lint failed or requires fixes. Download the lint-fixes artifact if available."
-          exit 1
+      - uses: extractions/setup-just@v4
 
-      - run: make test
+      - run: just test security build
 
-      - uses: golang/govulncheck-action@v1
+      - uses: Sn0wo2/actions/build-artifact@v1
         with:
-          go-version-file: go.mod
-          cache: false
-          repo-checkout: false
+          files: afdian-sponsor
 
   autofix:
+    name: Autofix
     needs: check
     if: >-
-      !cancelled() && needs.check.outputs.autofix == 'true' &&
+      !cancelled() && needs.check.outputs.autofix != '' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - name: Update autofix pull request
+        uses: Sn0wo2/actions/autofix@v1
         with:
-          ref: ${{ github.head_ref || github.ref_name }}
-          persist-credentials: false
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: lint-fixes
-          path: ${{ runner.temp }}/lint-fixes
-
-      - run: git apply "$RUNNER_TEMP/lint-fixes/lint-fixes.patch"
-
-      - uses: peter-evans/create-pull-request@v8
-        with:
-          commit-message: "chore(autofix): formatting and lint"
-          branch: auto-fix/go-${{ github.event.pull_request.number || github.ref_name }}
-          delete-branch: true
-          title: "chore(autofix): formatting and lint"
-          body: "Automated golangci-lint fixes from CI"
-          labels: automated,go
+          name: go
+          body: Automated golangci-lint fixes from CI
+          changed: ${{ needs.check.outputs.autofix }}
+          token: ${{ secrets.AUTOFIX_TOKEN || github.token }}
