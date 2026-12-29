@@ -7,7 +7,7 @@ require (
 	github.com/gabriel-vasile/mimetype v1.4.17
 	github.com/mattn/go-runewidth v0.0.34
 	github.com/parquet-go/bitpack v1.1.1
-	github.com/tdewolff/minify/v2 v2.25.0
+	github.com/tdewolff/minify/v2 v2.25.1
 	golang.org/x/image v0.49.0
 )
 
