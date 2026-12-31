@@ -29,7 +29,7 @@ func main() {
 }
 
 func run() error {
-	defaultFamily := "Noto Sans SC:wght@100..900"
+	defaultFamily := "Noto Sans SC:wght@400"
 	if value := os.Getenv("AFDIAN_FONT_FAMILY"); strings.TrimSpace(value) != "" {
 		defaultFamily = value
 	}
@@ -41,7 +41,7 @@ func run() error {
 	flag.Parse()
 
 	if *ghaEnv != "" && strings.TrimSpace(os.Getenv("AFDIAN_FONT_FAMILY")) == "" {
-		fmt.Println("AFDIAN_FONT_FAMILY is not set; the font embedded in the binary at build time will be used")
+		fmt.Println("AFDIAN_FONT_FAMILY is not set; skipping font download")
 
 		return nil
 	}

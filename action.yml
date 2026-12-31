@@ -37,6 +37,7 @@ runs:
         cache: ${{ inputs.cache == 'false' && '' || inputs.cache }}
 
     - name: Fetch Google Font
+      if: env.AFDIAN_FONT_FAMILY != ''
       shell: bash
       run: cd "${GITHUB_ACTION_PATH}" && go run ./scripts/font/main.go --gha-env "${GITHUB_ENV}" --out "${RUNNER_TEMP}/afdian-sponsor-font.ttf"
 

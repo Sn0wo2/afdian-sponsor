@@ -5,11 +5,11 @@
         font-family: 'Afdian Sponsor';
         src: url('data:{{.FontMIME}};base64,{{.FontBase64}}');
         font-style: normal;
-        font-weight: 100 900;
+        font-weight: 400;
         }
+        .active-text, .expired-text { font-family: 'Afdian Sponsor'; }
         {{end}}
-        .active-text, .expired-text { font-family: 'Afdian Sponsor', '{{xml .FontFallback}}', sans-serif; }
-        .active-text { fill: #141413; font-weight: bold; }
+        .active-text { fill: #141413; }
         .expired-text { fill: #56564f; }
         .separator { stroke: #e8e6dc; }
         @media (prefers-color-scheme: dark) {

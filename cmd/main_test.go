@@ -121,7 +121,7 @@ func (m mockTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 func TestMock(t *testing.T) {
 	original := http.DefaultTransport
-	names := strings.Fields("Mori 小满 Sora 北辰 Niko 晚风 Luna 松子 Aki 海盐 Yuki 小鹿 Cyan 星野 Kira 阿橙 Milo 白露 June 青禾 Riku 夏至 Noa 山茶 Theo 雨眠 Echo 南栀 Rei 竹月") //nolint:gosmopolitan // Mixed-script display names exercise the embedded font.
+	names := strings.Fields("Mori 小满 Sora 北辰 Niko 晚风 Luna 松子 Aki 海盐 Yuki 小鹿 Cyan 星野 Kira 阿橙 Milo 白露 June 青禾 Riku 夏至 Noa 山茶 Theo 雨眠 Echo 南栀 Rei 竹月") //nolint:gosmopolitan // Mixed-script sponsor names.
 	http.DefaultTransport = mockTransport{names}
 
 	t.Cleanup(func() { http.DefaultTransport = original })

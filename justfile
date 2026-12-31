@@ -27,7 +27,7 @@ dry-release:
 	goreleaser release --snapshot --clean
 
 font:
-	go generate ./internal/font
+	go run ./scripts/font
 
 mock:
 	AFDIAN_MOCK_PREVIEW=1 go test -count=1 -run '^TestMock$' -v ./cmd

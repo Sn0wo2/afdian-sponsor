@@ -16,8 +16,9 @@ import (
 	"os"
 	"strings"
 	"text/template"
+	"time"
 
-	"github.com/Sn0wo2/afdian-sponsor/internal/font"
+	"github.com/Sn0wo2/afdian-sponsor/internal/xhttp"
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/mattn/go-runewidth"
 	"github.com/parquet-go/bitpack/unsafecast"
@@ -46,14 +47,14 @@ var SponsorsSVGTemplate = template.Must(template.New("svg").Funcs(template.FuncM
 }).Parse(SVGTemplateSource))
 
 type SVGDocument struct {
-	Width, Height, FontSize            int
-	FontBase64, FontMIME, FontFallback string
-	AvatarSize                         int
-	AvatarRadius, CornerRadius         float64
-	AvatarPath                         string
-	Sponsors                           []SVGSponsor
-	ShowSeparator                      bool
-	LineX1, LineX2, LineY              int
+	Width, Height, FontSize    int
+	FontBase64, FontMIME       string
+	AvatarSize                 int
+	AvatarRadius, CornerRadius float64
+	AvatarPath                 string
+	Sponsors                   []SVGSponsor
+	ShowSeparator              bool
+	LineX1, LineX2, LineY      int
 }
 
 type SVGSponsor struct {
@@ -64,8 +65,8 @@ type SVGSponsor struct {
 	Active                                          bool
 }
 
-func fetchAvatar(sponsor Sponsor) []byte {
-	resp, err := http.Get(sponsor.Avatar)
+func fetchAvatar(client *http.Client, sponsor Sponsor) []byte {
+	resp, err := client.Get(sponsor.Avatar)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "warning: skipping avatar for sponsor %q: create request: %v\n", sponsor.Name, err)
 
@@ -237,7 +238,6 @@ func Render(config Config, groups SponsorGroups) (string, error) {
 		Width:         width,
 		Height:        height,
 		FontSize:      fontSize,
-		FontFallback:  "Noto Sans SC",
 		AvatarSize:    config.AvatarSize,
 		AvatarRadius:  float64(config.AvatarSize) / 2,
 		CornerRadius:  float64(config.AvatarSize) * float64(config.AvatarRadius) / 100,
@@ -305,13 +305,12 @@ func Render(config Config, groups SponsorGroups) (string, error) {
 		document.AvatarPath = path.String()
 	}
 
+	avatarClient := xhttp.NewClient(2, time.Second, nil)
+	avatarClient.Timeout = 15 * time.Second
+	hasAvatar := false
+
 	appendSponsors := func(sponsors []Sponsor, active bool, yOffset int) {
 		for groupIndex, sponsor := range sponsors {
-			avatar := fetchAvatar(sponsor)
-			if len(avatar) > 0 {
-				avatar = processAvatar(avatar, config.AvatarSize)
-			}
-
 			name := sponsor.Name
 			if runewidth.StringWidth(name) > nameLimit {
 				name = runewidth.Truncate(name, nameLimit, "") + "..."
@@ -340,9 +339,17 @@ func Render(config Config, groups SponsorGroups) (string, error) {
 				Opacity:        opacity,
 				Active:         active,
 			}
-			if len(avatar) > 0 {
-				renderSponsor.ImageMIME = http.DetectContentType(avatar)
-				renderSponsor.ImageBase64 = base64.StdEncoding.EncodeToString(avatar)
+			if avatar := fetchAvatar(avatarClient, sponsor); len(avatar) > 0 {
+				avatar = processAvatar(avatar, config.AvatarSize)
+
+				mimeType := mimetype.Detect(avatar).String()
+				if strings.HasPrefix(mimeType, "image/") {
+					renderSponsor.ImageMIME = mimeType
+					renderSponsor.ImageBase64 = base64.StdEncoding.EncodeToString(avatar)
+					hasAvatar = true
+				} else {
+					fmt.Fprintf(os.Stderr, "warning: skipping avatar for sponsor %q: unexpected content type %s\n", sponsor.Name, mimeType)
+				}
 			}
 
 			document.Sponsors = append(document.Sponsors, renderSponsor)
@@ -352,16 +359,18 @@ func Render(config Config, groups SponsorGroups) (string, error) {
 	appendSponsors(groups.active, true, paddingY)
 	appendSponsors(groups.expired, false, paddingY+activeHeight+separatorHeight)
 
-	fontData, err := font.Font, error(nil)
-	if config.FontFile != "" {
-		fontData, err = os.ReadFile(config.FontFile)
+	if !hasAvatar {
+		return EmptySVG, errors.New("failed to download any sponsor avatars")
 	}
 
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "warning: unable to load font: %v\n", err)
-	} else {
-		document.FontBase64 = base64.StdEncoding.EncodeToString(fontData)
-		document.FontMIME = mimetype.Detect(fontData).String()
+	if config.FontFile != "" {
+		fontData, err := os.ReadFile(config.FontFile)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "warning: unable to load font: %v\n", err)
+		} else {
+			document.FontBase64 = base64.StdEncoding.EncodeToString(fontData)
+			document.FontMIME = mimetype.Detect(fontData).String()
+		}
 	}
 
 	var output bytes.Buffer
